@@ -5,3 +5,250 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserRole {
+  PLAYER
+  FACILITY_OWNER
+  ORGANIZER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum TournamentStatus {
+  DRAFT
+  OPEN
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+
+  roles        UserRoleAssignment[]
+
+  bookings     Booking[]
+
+  ownedFacilities Facility[] @relation("FacilityOwner")
+
+  createdTeams Team[] @relation("TeamCaptain")
+
+  teamMembers TeamMember[]
+
+  tournaments Tournament[] @relation("TournamentOrganizer")
+
+  refreshTokens RefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Facility {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  address     String
+  city        String
+  latitude    Float?
+  longitude   Float?
+
+  ownerId     String
+  owner       User @relation("FacilityOwner", fields: [ownerId], references: [id])
+
+  courts      Court[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([city])
+}
+
+model Court {
+  id          String   @id @default(uuid())
+  name        String
+  sport       String
+  description String?
+
+  pricePerHour Decimal  @db.Decimal(10, 2)
+
+  facilityId  String
+  facility    Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  bookings    Booking[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([facilityId])
+  @@index([sport])
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+
+  startTime   DateTime
+  endTime     DateTime
+  totalAmount Decimal       @db.Decimal(10, 2)
+  status      BookingStatus @default(PENDING)
+
+  userId      String
+  user        User          @relation(fields: [userId], references: [id])
+
+  courtId     String
+  court       Court         @relation(fields: [courtId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([courtId])
+  @@index([startTime])
+}
+
+model Team {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+
+  captainId   String
+  captain     User @relation("TeamCaptain", fields: [captainId], references: [id])
+
+  members     TeamMember[]
+  registrations TournamentRegistration[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([captainId])
+}
+
+model TeamMember {
+  id       String @id @default(uuid())
+
+  teamId   String
+  team     Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  userId   String
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  joinedAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+model Tournament {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  sport       String
+  location    String?
+
+  startDate   DateTime
+  endDate     DateTime
+
+  maxTeams    Int?
+  entryFee    Decimal?         @db.Decimal(10, 2)
+
+  status      TournamentStatus @default(DRAFT)
+
+  organizerId String
+  organizer   User             @relation("TournamentOrganizer", fields: [organizerId], references: [id])
+
+  registrations TournamentRegistration[]
+  matches       Match[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([organizerId])
+  @@index([status])
+}
+
+model TournamentRegistration {
+  id           String @id @default(uuid())
+
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  teamId       String
+  team         Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  registeredAt DateTime @default(now())
+
+  @@unique([tournamentId, teamId])
+  @@index([teamId])
+}
+
+model Match {
+  id           String      @id @default(uuid())
+
+  tournamentId String
+  tournament   Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  round        Int
+  matchNumber  Int
+
+  teamAId      String?
+  teamBId      String?
+
+  scoreA       Int @default(0)
+  scoreB       Int @default(0)
+
+  status       MatchStatus @default(SCHEDULED)
+
+  scheduledAt  DateTime?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tournamentId])
+  @@index([teamAId])
+  @@index([teamBId])
+}
+
+model UserRoleAssignment {
+  id        String   @id @default(uuid())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role      UserRole
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, role])
+  @@index([userId])
+}
