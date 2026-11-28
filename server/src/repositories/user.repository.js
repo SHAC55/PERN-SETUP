@@ -1,19 +1,32 @@
+
 import prisma from "../config/database.js";
 
 export const findUserByEmail = async (email) => {
   return prisma.user.findUnique({
-    where: { email },
+    where: {
+      email: email.trim().toLowerCase(),
+    },
     include: {
-      roles: true,
+      memberships: {
+        include: {
+          workspace: true,
+        },
+      },
     },
   });
 };
 
 export const findUserById = async (userId) => {
   return prisma.user.findUnique({
-    where: { id: userId },
+    where: {
+      id: userId,
+    },
     include: {
-      roles: true,
+      memberships: {
+        include: {
+          workspace: true,
+        },
+      },
     },
   });
 };
@@ -26,16 +39,8 @@ export const createUser = async ({
   return prisma.user.create({
     data: {
       name,
-      email,
+      email: email.trim().toLowerCase(),
       passwordHash,
-      roles: {
-        create: {
-          role: "PLAYER",
-        },
-      },
-    },
-    include: {
-      roles: true,
     },
   });
 };
@@ -62,7 +67,11 @@ export const findRefreshToken = async (tokenHash) => {
     include: {
       user: {
         include: {
-          roles: true,
+          memberships: {
+            include: {
+              workspace: true,
+            },
+          },
         },
       },
     },

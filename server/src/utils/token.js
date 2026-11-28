@@ -3,11 +3,11 @@ import jwt from "jsonwebtoken";
 
 import { env } from "../config/env.js";
 
+
 export const generateAccessToken = (user) => {
   return jwt.sign(
     {
       sub: user.id,
-      roles: user.roles.map((role) => role.role),
     },
     env.jwtAccessSecret,
     {
@@ -15,6 +15,7 @@ export const generateAccessToken = (user) => {
     }
   );
 };
+
 
 export const generateRefreshToken = () => {
   return crypto.randomBytes(64).toString("hex");

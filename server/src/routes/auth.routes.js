@@ -2,48 +2,47 @@ import { Router } from "express";
 
 import {
   register,
+  verifyEmail,
   login,
-  me,
   refresh,
   logout,
+  getMe,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
 } from "../controllers/auth.controller.js";
 
 import { validate } from "../middleware/validate.middleware.js";
-import { authenticate } from "../middleware/auth.middleware.js";
 
 import {
-  registerSchema,
   loginSchema,
+  registerSchema,
+  verifyEmailSchema,
 } from "../validators/auth.validator.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const router = Router();
 
-router.post(
-  "/register",
-  validate(registerSchema),
-  register
-);
+router.post("/register", validate(registerSchema), register);
 
 router.post(
-  "/login",
-  validate(loginSchema),
-  login
+  "/verify-email",
+  validate(verifyEmailSchema),
+  verifyEmail
 );
 
-router.post(
-  "/refresh",
-  refresh
-);
+router.post("/login", validate(loginSchema), login);
 
-router.post(
-  "/logout",
-  logout
-);
+router.post("/refresh", refresh);
 
-router.get(
-  "/me",
-  authenticate,
-  me
-);
+router.post("/logout", logout);
+
+router.get("/me", authenticate, getMe);
+
+router.post("/forgot-password", forgotPassword);
+
+router.post("/verify-reset-otp", verifyResetOtp);
+
+router.post("/reset-password", resetPassword);
 
 export default router;

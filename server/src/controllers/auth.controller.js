@@ -1,35 +1,34 @@
 import {
   registerUser,
+  verifyEmail as verifyEmailService,
   loginUser,
-  getCurrentUser,
-  refreshAccessToken,
+  refreshUser,
   logoutUser,
+  forgotPasswordUser,
+  verifyResetOtpUser,
+  resetPasswordUser,
 } from "../services/auth.service.js";
-
-const setRefreshTokenCookie = (res, refreshToken) => {
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-};
 
 export const register = async (req, res, next) => {
   try {
-    const user = await registerUser(req.body);
+    const result = await registerUser(req.body);
 
     res.status(201).json({
       success: true,
-      message: "User registered successfully",
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          roles: user.roles.map((role) => role.role),
-        },
-      },
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const result = await verifyEmailService(req.body);
+
+    res.status(200).json({
+      success: true,
+      ...result,
     });
   } catch (error) {
     next(error);
@@ -38,42 +37,21 @@ export const register = async (req, res, next) => {
 
 export const login = async (req, res, next) => {
   try {
-    const { user, accessToken, refreshToken } = await loginUser(req.body);
+    const result = await loginUser(req.body);
 
-    setRefreshTokenCookie(res, refreshToken);
+    res.cookie("refreshToken", result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/v1/auth",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     res.status(200).json({
       success: true,
       message: "Login successful",
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          roles: user.roles.map((role) => role.role),
-        },
-        accessToken,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const me = async (req, res, next) => {
-  try {
-    const user = await getCurrentUser(req.user.id);
-
-    res.status(200).json({
-      success: true,
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          roles: user.roles.map((role) => role.role),
-        },
-      },
+      accessToken: result.accessToken,
+      user: result.user,
     });
   } catch (error) {
     next(error);
@@ -82,26 +60,23 @@ export const me = async (req, res, next) => {
 
 export const refresh = async (req, res, next) => {
   try {
-    const { refreshToken } = req.cookies;
+    console.log("Incoming Cookie Header:", req.headers.cookie);
+    console.log("Parsed Cookies:", req.cookies);
 
-    if (!refreshToken) {
-      return res.status(401).json({
-        success: false,
-        message: "Refresh token missing",
-      });
-    }
+    const result = await refreshUser(req.cookies?.refreshToken);
 
-    const { accessToken, refreshToken: newRefreshToken } =
-      await refreshAccessToken(refreshToken);
-
-    setRefreshTokenCookie(res, newRefreshToken);
+    res.cookie("refreshToken", result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/v1/auth",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     res.status(200).json({
       success: true,
       message: "Token refreshed successfully",
-      data: {
-        accessToken,
-      },
+      accessToken: result.accessToken,
     });
   } catch (error) {
     next(error);
@@ -110,17 +85,65 @@ export const refresh = async (req, res, next) => {
 
 export const logout = async (req, res, next) => {
   try {
-    const { refreshToken } = req.cookies;
+    await logoutUser(req.cookies?.refreshToken);
 
-    if (refreshToken) {
-      await logoutUser(refreshToken);
-    }
-
-    res.clearCookie("refreshToken");
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/v1/auth",
+    });
 
     res.status(200).json({
       success: true,
       message: "Logged out successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMe = (req, res) => {
+  res.status(200).json({
+    success: true,
+    user: req.user,
+  });
+};
+
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const result = await forgotPasswordUser(req.body);
+
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyResetOtp = async (req, res, next) => {
+  try {
+    const result = await verifyResetOtpUser(req.body);
+
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    const result = await resetPasswordUser(req.body);
+
+    res.status(200).json({
+      success: true,
+      ...result,
     });
   } catch (error) {
     next(error);

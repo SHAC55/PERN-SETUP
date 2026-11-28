@@ -1,3 +1,4 @@
+
 import { z } from "zod";
 
 export const registerSchema = z.object({
@@ -29,4 +30,25 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1, "Password is required"),
-}); 
+});
+
+export const verifyEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email address")
+    .transform((email) => email.toLowerCase()),
+
+  otp: z
+    .string()
+    .length(6, "OTP must contain exactly 6 digits")
+    .regex(/^\d{6}$/, "OTP must contain only digits"),
+});
+
+export const resendOtpSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email address")
+    .transform((email) => email.toLowerCase()),
+});
